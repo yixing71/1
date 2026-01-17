@@ -1,0 +1,534 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { 
+  TrendingUp, 
+  Cpu, 
+  Zap, 
+  Activity, 
+  Globe, 
+  Users,
+  Box, 
+  Hammer, 
+  Crown, 
+  Scale, 
+  Rocket, 
+  Atom, 
+  ChevronRight, 
+  Database 
+} from 'lucide-react';
+
+const App = () => {
+  // --- 核心资源状态 ---
+  const [screws, setScrews] = useState(0); 
+  const [totalProduced, setTotalProduced] = useState(0); 
+  const [funds, setFunds] = useState(0); 
+  const [steel, setSteel] = useState(1000); 
+  const [steelPrice, setSteelPrice] = useState(15); 
+  
+  // --- 进化分支状态 ---
+  const [path1, setPath1] = useState(null); 
+  const [showChoice1, setShowChoice1] = useState(false);
+  const [path2, setPath2] = useState(null);
+  const [showChoice2, setShowChoice2] = useState(false);
+  
+  // --- 生产与市场参数 ---
+  const [pricePerScrew, setPricePerScrew] = useState(0.15); 
+  const [marketDemand, setMarketDemand] = useState(0); 
+  const [industrialRank, setIndustrialRank] = useState(1); 
+  const [operators, setOperators] = useState(0); 
+  const [roboticArms, setRoboticArms] = useState(0); 
+  const [toolEfficiency, setToolEfficiency] = useState(1); 
+  const [unlockedTech, setUnlockedTech] = useState([]); 
+
+  const tickRef = useRef(0);
+
+  // --- 成本计算 (Memoized) ---
+  const opCost = useMemo(() => Math.floor(15 + Math.pow(operators, 1.4)), [operators]);
+  const armCost = useMemo(() => Math.floor(800 + Math.pow(roboticArms, 1.6)), [roboticArms]);
+
+  // --- 进阶技术树逻辑 (全中文定义) ---
+  const internalTechTree = useMemo(() => [
+    {
+      id: 'electric_screwdriver',
+      title: '高速精密电批',
+      description: '强化手动锁紧扭矩。点击产出 +200%。',
+      cost: 80,
+      condition: (total) => total >= 150,
+      effect: () => setToolEfficiency(prev => prev + 2) 
+    },
+    {
+      id: 'pneumatic_system',
+      title: '高压气动系统',
+      description: '为机械臂集成工业压缩机。基础速度提升 150%。',
+      cost: 1500,
+      condition: (total) => total >= 5000,
+      effect: () => {} 
+    },
+    {
+      id: 'high_tensile_steel',
+      title: '高强度合金钢',
+      description: '材料学突破。提升产品上限与市场溢价能力。',
+      cost: 8000,
+      condition: (total) => total >= 30000,
+      effect: () => setIndustrialRank(prev => prev + 5)
+    },
+    {
+      id: 'ai_visual_inspection',
+      title: '神经网络质检',
+      description: '零缺陷生产算法。全线自动化产能翻倍。',
+      cost: 35000,
+      condition: (total) => total >= 120000,
+      effect: () => {} 
+    },
+    {
+      id: 'quantum_locking',
+      title: '时空量子锁死',
+      description: '超越物理紧固。空间本身已被锁定。解锁终极产速。',
+      cost: 500000,
+      condition: (total) => total >= 1000000,
+      effect: () => setIndustrialRank(prev => prev + 20)
+    }
+  ], []);
+
+  // --- 里程碑检查逻辑 ---
+  useEffect(() => {
+    if (totalProduced >= 1000 && path1 === null && !showChoice1) setShowChoice1(true);
+    if (totalProduced >= 50000 && path2 === null && !showChoice2) setShowChoice2(true);
+  }, [totalProduced, path1, showChoice1, path2, showChoice2]);
+
+  // --- 每秒产出 (PPS) ---
+  const currentPPS = useMemo(() => {
+    const hasAI = unlockedTech.includes('ai_visual_inspection');
+    const hasPneumatic = unlockedTech.includes('pneumatic_system');
+    let base = (operators * 0.8 + roboticArms * 8 * (hasPneumatic ? 2.5 : 1)) * (hasAI ? 2 : 1);
+    if (path1 === 'empire') base *= 1.5; 
+    if (path1 === 'commune') base *= 1.2; 
+    if (path2 === 'mining') base *= 1.3; 
+    if (path2 === 'molecular') base *= 0.9; 
+    return base;
+  }, [operators, roboticArms, unlockedTech, path1, path2]);
+
+  // --- 核心交互逻辑 ---
+  const fastenScrew = () => {
+    if (steel >= toolEfficiency) {
+      setScrews(s => s + toolEfficiency);
+      setTotalProduced(t => t + toolEfficiency);
+      setSteel(m => m - toolEfficiency);
+    }
+  };
+
+  const purchaseSteel = () => {
+    if (funds >= steelPrice) {
+      let amount = 1000;
+      if (path2 === 'mining') amount = 10000; 
+      setFunds(f => f - steelPrice);
+      setSteel(m => m + amount);
+    }
+  };
+
+  const hireOperator = () => {
+    if (funds >= opCost) {
+      setFunds(f => f - opCost);
+      setOperators(o => o + 1);
+    }
+  };
+
+  const deployRoboticArm = () => {
+    if (funds >= armCost) {
+      setFunds(f => f - armCost);
+      setRoboticArms(r => r + 1);
+    }
+  };
+
+  const handleDemandSliderChange = (targetDemand) => {
+    const demandBase = (Math.pow(industrialRank, 1.3) * 25);
+    if (targetDemand <= 0) {
+      setPricePerScrew(5.00); 
+      return;
+    }
+    const calculatedPrice = 0.1 * Math.pow(demandBase / targetDemand, 0.4);
+    setPricePerScrew(Math.max(0.01, parseFloat(calculatedPrice.toFixed(2))));
+  };
+
+  const handleBuyTech = (tech) => {
+    if (funds >= tech.cost) {
+      setFunds(f => f - tech.cost);
+      setUnlockedTech(prev => [...prev, tech.id]);
+      if (tech.effect) tech.effect();
+    }
+  };
+
+  // --- 游戏主循环 ---
+  useEffect(() => {
+    const engine = setInterval(() => {
+      tickRef.current += 1;
+
+      const demandBase = (Math.pow(industrialRank, 1.3) * 25);
+      const priceFactor = Math.pow(pricePerScrew / 0.1, 2.5);
+      const currentDemand = Math.min(100, Math.floor(demandBase / priceFactor));
+      setMarketDemand(currentDemand);
+
+      if (currentPPS > 0) {
+        setScrews(s => {
+          const step = currentPPS / 10;
+          const actualOutput = Math.min(steel, step);
+          if (actualOutput > 0) {
+            setTotalProduced(t => t + actualOutput);
+            setSteel(m => m - actualOutput);
+            return s + actualOutput;
+          }
+          return s;
+        });
+      }
+
+      if (path2 === 'molecular' && tickRef.current % 10 === 0) setSteel(s => s + 75); 
+
+      setScrews(s => {
+        if (s > 0) {
+          const sellProb = currentDemand / 100;
+          if (Math.random() < sellProb) {
+            const batch = Math.ceil(currentDemand / 3);
+            const soldCount = Math.min(s, batch);
+            if (soldCount > 0) {
+              const multiplier = path1 === 'empire' ? 1.2 : 1.0;
+              setFunds(f => f + soldCount * pricePerScrew * multiplier);
+              return s - soldCount;
+            }
+          }
+        }
+        return s;
+      });
+
+      let costPerTick = 0;
+      if (path1 === 'commune') costPerTick += 2; 
+      if (path2 === 'mining') costPerTick += 12;
+      if (path2 === 'molecular') costPerTick += 10;
+      if (costPerTick > 0 && tickRef.current % 10 === 0) setFunds(f => Math.max(0, f - costPerTick));
+
+      if (tickRef.current % 40 === 0) {
+        const volatility = path2 === 'mining' ? 6 : 22;
+        setSteelPrice(10 + Math.floor(Math.random() * volatility));
+      }
+    }, 100);
+    return () => clearInterval(engine);
+  }, [industrialRank, pricePerScrew, steel, currentPPS, path1, path2]);
+
+  const theme = useMemo(() => {
+    let base = { bg: 'bg-[#050505]', card: 'bg-[#0d0d0d]', border: 'border-zinc-800', text: 'text-zinc-400', accent: 'text-white', fill: 'bg-white', hex: '#ffffff' };
+    if (path1 === 'empire') base = { ...base, border: 'border-zinc-700', shadow: 'shadow-white/5' };
+    if (path2 === 'molecular') base = { ...base, bg: 'bg-[#030303]' };
+    return base;
+  }, [path1, path2]);
+
+  return (
+    <div className={`min-h-screen ${theme.bg} text-zinc-500 font-sans p-4 md:p-12 flex justify-center selection:bg-white/20 transition-all duration-1000 overflow-x-hidden`}>
+      
+      {/* 进化选择：全中文弹窗 */}
+      {(showChoice1 || showChoice2) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050505]/95 backdrop-blur-xl p-6 font-mono">
+          <div className="max-w-xl w-full">
+            <div className="mb-12 text-center">
+              <h2 className="text-sm font-black text-white uppercase tracking-[0.6em] mb-2">系统分歧演进</h2>
+              <div className="h-px w-24 bg-white/20 mx-auto" />
+            </div>
+            <div className="grid gap-6">
+              {showChoice1 && (
+                <>
+                  <button onClick={() => {setPath1('empire'); setShowChoice1(false);}} className="group relative p-8 bg-white/5 hover:bg-white text-left transition-all duration-500 overflow-hidden border border-white/10">
+                    <div className="relative z-10 flex items-center justify-between">
+                      <div className="flex items-center gap-6">
+                        <Crown className="w-8 h-8 text-white group-hover:text-black transition-colors" />
+                        <div>
+                          <p className="text-xs font-black text-white group-hover:text-black uppercase tracking-widest mb-1">资本帝国</p>
+                          <p className="text-[10px] text-zinc-500 group-hover:text-black/60 italic font-medium">效率即是神性，利润即是真理。将产线推向极限。</p>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-white/30 group-hover:text-black" />
+                    </div>
+                  </button>
+                  <button onClick={() => {setPath1('commune'); setShowChoice1(false);}} className="group relative p-8 bg-zinc-900/50 hover:bg-zinc-800 text-left transition-all duration-500 border border-zinc-800">
+                    <div className="flex items-center gap-6">
+                      <Scale className="w-8 h-8 text-zinc-400" />
+                      <div>
+                        <p className="text-xs font-black text-zinc-200 uppercase tracking-widest mb-1">共和社会</p>
+                        <p className="text-[10px] text-zinc-500 italic font-medium">追求全局均衡。每一个原子都应在正确的位置。</p>
+                      </div>
+                    </div>
+                  </button>
+                </>
+              )}
+              {showChoice2 && (
+                <>
+                  <button onClick={() => {setPath2('mining'); setShowChoice2(false);}} className="group relative p-8 bg-white/5 hover:bg-white text-left transition-all duration-500 border border-white/10">
+                    <div className="flex items-center gap-6">
+                      <Rocket className="w-8 h-8 text-white group-hover:text-black" />
+                      <div>
+                        <p className="text-xs font-black text-white group-hover:text-black uppercase tracking-widest mb-1">星际采掘</p>
+                        <p className="text-[10px] text-zinc-500 group-hover:text-black/60 italic font-medium">无限的原材料。目光超越行星引力，索取深空资源。</p>
+                      </div>
+                    </div>
+                  </button>
+                  <button onClick={() => {setPath2('molecular'); setShowChoice2(false);}} className="group relative p-8 bg-zinc-900/50 hover:bg-zinc-800 text-left transition-all duration-500 border border-zinc-800">
+                    <div className="flex items-center gap-6">
+                      <Atom className="w-8 h-8 text-zinc-400" />
+                      <div>
+                        <p className="text-xs font-black text-zinc-200 uppercase tracking-widest mb-1">分子重组</p>
+                        <p className="text-[10px] text-zinc-500 italic font-medium">从虚空中造物。打破守恒定律，直接打印物质。</p>
+                      </div>
+                    </div>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-7xl w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        
+        {/* 左侧：核心制造单元 */}
+        <div className="lg:col-span-4 space-y-8 sticky top-12 font-mono">
+          <div className={`${theme.card} p-10 shadow-2xl relative border-l-2 border-white`}>
+            <div className="flex justify-between items-center mb-16">
+              <div className="flex items-center gap-3 text-white font-black text-[10px] uppercase tracking-[0.4em]">
+                <Activity className="w-4 h-4 opacity-50" /> 打螺丝
+              </div>
+              <div className="px-2 py-1 bg-white/5 border border-white/10 text-[8px] font-bold text-zinc-500 tracking-widest uppercase">
+                {path1 ? (path1 === 'empire' ? '帝国协议' : '共和契约') : '基础指令'}
+              </div>
+            </div>
+            
+            <div className="space-y-16">
+              <div>
+                <span className="text-[8px] font-black text-zinc-600 uppercase tracking-[0.3em] mb-4 block">成品仓库库存</span>
+                <div className="text-8xl font-black text-white tracking-tighter leading-none mb-4">
+                  {Math.floor(screws).toLocaleString()}
+                </div>
+                <div className="flex items-center gap-2 overflow-hidden h-4">
+                  {currentPPS > 0 && (
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-white rounded-full animate-pulse shadow-[0_0_10px_white]" />
+                      <span className="text-[11px] font-black text-white tracking-[0.2em]">{currentPPS.toFixed(1)} 单位 / 秒</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <button 
+                onClick={fastenScrew}
+                disabled={steel < toolEfficiency}
+                className="w-full bg-white hover:bg-zinc-200 disabled:bg-zinc-900 disabled:text-zinc-800 py-8 font-black text-black uppercase tracking-[0.5em] transition-all active:scale-[0.97] rounded-none text-xs shadow-[0_10px_40px_rgba(255,255,255,0.1)] group"
+              >
+                <span className="flex items-center justify-center gap-3 group-active:translate-y-0.5 transition-transform">
+                  立即打螺丝
+                </span>
+              </button>
+
+              <div className="pt-8 border-t border-white/5 grid grid-cols-2 gap-4 text-left">
+                <div>
+                  <p className="text-[8px] text-zinc-600 font-bold uppercase tracking-widest mb-1">累计产量</p>
+                  <p className="text-sm font-black text-zinc-200">{Math.floor(totalProduced).toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-[8px] text-zinc-600 font-bold uppercase tracking-widest mb-1">钢材储备</p>
+                  <p className={`text-sm font-black ${steel < 100 ? 'text-white underline decoration-white/30 underline-offset-4' : 'text-zinc-200'}`}>
+                    {Math.floor(steel).toLocaleString()} <span className="text-[8px] opacity-40">克</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 px-2 text-[8px] font-black text-zinc-600 uppercase tracking-[0.3em]">
+              <Users className="w-3 h-3" /> 人员配置与调动
+            </div>
+            <div className="grid gap-3">
+              <button 
+                onClick={hireOperator} disabled={funds < opCost}
+                className="w-full flex justify-between items-center p-6 bg-white/5 hover:bg-white/10 border border-white/5 transition-all group disabled:opacity-20"
+              >
+                <div className="text-left">
+                  <span className="block text-[9px] font-black text-zinc-400 group-hover:text-white uppercase tracking-widest">
+                    {path1 === 'empire' ? '签署劳务协议' : '招募操作员'}
+                  </span>
+                  <span className="text-[8px] text-zinc-600 group-hover:text-zinc-400">总数: {operators}</span>
+                </div>
+                <span className="text-xs font-black text-white font-mono">¥{opCost}</span>
+              </button>
+              <button 
+                onClick={deployRoboticArm} disabled={funds < armCost}
+                className="w-full flex justify-between items-center p-6 bg-white/5 hover:bg-white/10 border border-white/5 transition-all group disabled:opacity-20"
+              >
+                <div className="text-left">
+                  <span className="block text-[9px] font-black text-zinc-400 group-hover:text-white uppercase tracking-widest">部署工业机械臂</span>
+                  <span className="text-[8px] text-zinc-600 group-hover:text-zinc-400">节点: {roboticArms}</span>
+                </div>
+                <span className="text-xs font-black text-white font-mono">¥{armCost}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 右侧：市场与系统管理 */}
+        <div className="lg:col-span-8 space-y-10 font-mono">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+            
+            {/* 市场监控区 */}
+            <div className={`${theme.card} p-10 border border-zinc-800 shadow-xl relative overflow-hidden`}>
+              <div className="flex items-center gap-3 text-[9px] font-black text-zinc-600 uppercase tracking-[0.3em] mb-12">
+                <TrendingUp className="w-4 h-4" /> 市场订单结算
+              </div>
+              
+              <div className="space-y-14">
+                <div>
+                  <p className="text-[8px] text-zinc-600 mb-2 font-bold uppercase tracking-widest">当前资本储备</p>
+                  <div className="text-5xl font-black text-white tracking-tighter">
+                    <span className="text-sm align-top mr-1 font-medium opacity-40">¥</span>
+                    {funds.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                  </div>
+                </div>
+
+                <div className="bg-zinc-900/40 p-8 space-y-10 border border-zinc-800/50">
+                  <div className="flex justify-between items-end">
+                    <div className="space-y-2">
+                      <span className="text-[8px] text-zinc-500 font-black uppercase tracking-widest">实时单位报价</span>
+                      <p className="text-lg font-black text-white font-mono leading-none">¥{pricePerScrew.toFixed(2)}</p>
+                    </div>
+                    <div className="flex gap-1">
+                      <button onClick={() => setPricePerScrew(p => Math.max(0.01, p - 0.01))} className="w-10 h-10 border border-zinc-800 hover:border-white transition-all text-white font-black text-xs">-</button>
+                      <button onClick={() => setPricePerScrew(p => p + 0.01)} className="w-10 h-10 border border-zinc-800 hover:border-white transition-all text-white font-black text-xs">+</button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-6 pt-10 border-t border-zinc-800">
+                    <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">
+                      <span>全球订单饱和度</span>
+                      <span className="text-white">{marketDemand}%</span>
+                    </div>
+                    
+                    <div className="relative pt-2">
+                      <input 
+                        type="range" min="0" max="100" step="1" 
+                        value={marketDemand} 
+                        onChange={(e) => handleDemandSliderChange(parseInt(e.target.value))}
+                        className="custom-range w-full h-1 bg-zinc-800 appearance-none cursor-pointer"
+                      />
+                      <div className="flex justify-between mt-4 text-[7px] font-black text-zinc-700 tracking-widest uppercase">
+                        <span>闲置</span>
+                        <span>产能负荷系数</span>
+                        <span>峰值</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <button 
+                  onClick={purchaseSteel}
+                  disabled={funds < steelPrice || path2 === 'molecular'}
+                  className="w-full flex justify-between items-center p-6 border border-zinc-700 hover:border-white transition-all text-[10px] font-black text-white uppercase tracking-widest group disabled:opacity-10"
+                >
+                  <div className="flex items-center gap-4">
+                    <Box className="w-4 h-4 text-zinc-600 group-hover:text-white" />
+                    {path2 === 'molecular' ? '分子自动重组中' : '调拨钢材原料 (1kg)'}
+                  </div>
+                  <span className="font-mono text-zinc-500 group-hover:text-white">{path2 === 'molecular' ? '0.00' : `¥${steelPrice}`}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 技术树 */}
+            <div className={`${theme.card} p-10 border border-zinc-800 relative`}>
+              <div className="flex items-center gap-3 text-[9px] font-black text-zinc-600 uppercase tracking-[0.3em] mb-12">
+                <Cpu className="w-4 h-4" /> 技术演进协议
+              </div>
+
+              <div className="space-y-4 max-h-[500px] overflow-y-auto pr-3 custom-scrollbar">
+                {internalTechTree
+                  .filter(t => t.condition(totalProduced) && !unlockedTech.includes(t.id))
+                  .map(tech => (
+                    <button
+                      key={tech.id}
+                      onClick={() => handleBuyTech(tech)}
+                      className="w-full p-6 bg-zinc-900/20 hover:bg-white/5 border border-zinc-800 text-left transition-all group"
+                    >
+                      <div className="flex justify-between items-start mb-3">
+                        <span className="text-[10px] font-black text-zinc-200 uppercase tracking-tighter">[{tech.title}]</span>
+                        <span className="text-[10px] font-black text-zinc-500 font-mono group-hover:text-white">¥{tech.cost}</span>
+                      </div>
+                      <p className="text-[9px] text-zinc-600 group-hover:text-zinc-400 leading-relaxed uppercase">{tech.description}</p>
+                    </button>
+                  ))}
+                
+                {internalTechTree.filter(t => t.condition(totalProduced) && !unlockedTech.includes(t.id)).length === 0 && (
+                  <div className="py-32 text-center">
+                    <div className="w-1.5 h-1.5 bg-zinc-800 mx-auto mb-4 animate-pulse" />
+                    <p className="text-[8px] text-zinc-800 font-black uppercase tracking-[0.4em]">等待技术奇点</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 实时终端 - 全中文日志 */}
+          <div className="bg-[#020202] border border-zinc-900/50 p-10 relative group overflow-hidden shadow-inner font-mono">
+            <div className="absolute top-0 left-0 w-full h-[1px] bg-white/5" />
+            <div className="flex items-center justify-between mb-8 border-b border-white/5 pb-4">
+              <div className="flex items-center gap-3 text-zinc-700">
+                <Database className="w-3 h-3" />
+                <span className="text-[9px] font-black uppercase tracking-[0.4em]">主机状态反馈流</span>
+              </div>
+              <div className="text-[7px] text-zinc-800 font-mono">运行时间: {(tickRef.current / 10).toFixed(0)}秒</div>
+            </div>
+            <div className="h-44 overflow-y-auto space-y-2.5 text-[9px] custom-scrollbar text-zinc-600 leading-relaxed uppercase">
+              <p className="text-zinc-800">[{new Date().toLocaleTimeString()}] 核心已同步。首要任务：打螺丝。</p>
+              {path1 && <p className="text-zinc-300">[{path1 === 'empire' ? '契约' : '规模'}] 指令已加载。目标：{path1 === 'empire' ? '产出最大化。' : '系统均衡。'}</p>}
+              {path2 && <p className="text-zinc-300">[{path2 === 'mining' ? '扩张' : '闭环'}] 供应链奇点已达成。</p>}
+              <p className="text-zinc-500">实时通量: {currentPPS.toFixed(2)} U/S | 全球偏差: {marketDemand}%</p>
+              {steel < 100 && path2 !== 'molecular' && <p className="text-white bg-red-950 px-2 py-0.5 inline-block font-black tracking-widest animate-pulse italic">紧急警告：钢材储备耗尽。</p>}
+              {totalProduced > 1000000 && <p className="text-white font-black tracking-widest border-l border-white pl-2">脱离大气层。工业版图已扩张至虚空。</p>}
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <style dangerouslySetInnerHTML={{ __html: `
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body {
+          font-family: 'Inter', "Microsoft YaHei", sans-serif;
+          background-color: #050505;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 2px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #27272a; }
+        
+        .custom-range::-webkit-slider-thumb {
+          appearance: none;
+          width: 14px;
+          height: 14px;
+          background: #ffffff;
+          border: 1px solid #000000;
+          cursor: pointer;
+          transition: all 0.1s;
+          box-shadow: 0 0 10px rgba(255,255,255,0.2);
+        }
+        .custom-range::-webkit-slider-thumb:hover {
+          transform: scale(1.1);
+        }
+        .custom-range::-webkit-slider-runnable-track {
+          background: #27272a;
+          height: 1px;
+        }
+        .custom-range::-moz-range-thumb {
+          width: 14px;
+          height: 14px;
+          background: #ffffff;
+          border-radius: 0px;
+        }
+      `}} />
+    </div>
+  );
+};
+
+export default App;
